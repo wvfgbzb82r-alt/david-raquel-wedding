@@ -20,7 +20,7 @@
       <div class="divider"></div>
       <p class="intro">
         Queremos recordar este día también a través de vuestros ojos.
-        Selecciona las fotos y vídeos que quieras compartir con nosotros.
+        Puedes seleccionar muchas fotos y vídeos a la vez, y añadir más tandas antes de enviarlos.
       </p>
 
       <form id="uploadForm" novalidate>
@@ -30,14 +30,15 @@
         </label>
 
         <label class="drop-zone" id="dropZone" for="mediaFiles">
-          <input id="mediaFiles" type="file" accept="image/*,video/mp4,video/quicktime" multiple hidden>
+          <input id="mediaFiles" type="file" accept="image/*,video/*,.heic,.heif,.mov,.m4v,.webm" multiple hidden>
           <span class="drop-zone__icon" aria-hidden="true">＋</span>
           <strong>Elegir fotos y vídeos</strong>
-          <small>También puedes arrastrarlos aquí</small>
+          <small>Selecciona varios archivos a la vez o arrástralos aquí. Puedes añadir más tandas.</small>
         </label>
 
         <div class="selection" id="selection" hidden>
           <p id="selectionSummary"></p>
+          <p class="selection-hint">Los archivos se enviarán uno a uno. Mantén esta página abierta hasta terminar.</p>
           <ul id="fileList"></ul>
           <button class="text-button" id="clearButton" type="button">Quitar selección</button>
         </div>
@@ -55,10 +56,11 @@
       </form>
 
       <p class="privacy-note">
-        Las fotos y vídeos son privados. Los demás invitados no podrán verlos.
+        Las fotos y vídeos son privados. Los demás invitados no podrán verlos. El tamaño máximo real depende de los límites de almacenamiento de Supabase.
       </p>
     </section>
   </main>
-  <script src="../js/fotos.js?v=25"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/tus-js-client@4.3.1/dist/tus.min.js"></script>
+  <script defer src="../js/fotos.js?v=55.15"></script>
 </body>
 </html>
