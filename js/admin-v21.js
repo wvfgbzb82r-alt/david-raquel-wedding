@@ -1954,6 +1954,7 @@ byId('giftInvFilter').addEventListener('change', renderGiftInvitations);
 byId('giftInvList').addEventListener('click', e => { const b=e.target.closest('[data-gift-pick]'); if(b){byId('giftGuest').value=b.dataset.giftPick; byId('giftGuest').focus();} });
 
 function renderGifts() {
+  renderAccounting();
   renderGiftInvitations();
   const total = giftsData
     .filter(gift => gift.estado !== "pendiente" && giftCategory(gift) === "dinero")
@@ -2008,13 +2009,16 @@ function renderGifts() {
 async function loadGifts() {
   const message = byId("giftsMessage");
   message.textContent = "Cargando regalos…";
+  accountingGiftsReady = false; renderAccounting();
   try {
     [giftsData, giftInvitations] = await Promise.all([api("/rest/v1/regalos_v54?select=*&order=fecha.desc,created_at.desc"), api("/rest/v1/invitaciones_personalizadas?select=id,nombre_mostrado,codigo&order=nombre_mostrado.asc")]);
+    accountingGiftsReady = true;
     renderGifts();
     message.textContent = giftsData.length
       ? `${giftsData.length} regalo${giftsData.length === 1 ? "" : "s"} registrado${giftsData.length === 1 ? "" : "s"}.`
       : "Todavía no hay regalos registrados.";
   } catch (error) {
+    accountingGiftsReady = false; renderAccounting();
     giftInvitations = null; renderGiftInvitations();
     message.textContent = `No se pudieron cargar los regalos: ${error.message}`;
   }
@@ -2475,6 +2479,7 @@ function filteredExpenses() {
 }
 
 function renderEconomy() {
+  renderAccounting();
   const active = expensesData.filter(item => item.estado !== "cancelado");
   const spent = active.reduce((s,i) => s + Number(i.importe || 0), 0);
   const pending = active.filter(i => i.estado === "pendiente" || i.estado === "reserva").reduce((s,i)=>s+Number(i.importe||0),0);
@@ -2514,6 +2519,7 @@ function renderEconomy() {
 async function loadEconomy() {
   const message=byId("expensesMessage"); if (!message) return;
   message.textContent="Cargando control económico…";
+  accountingExpensesReady = false; renderAccounting();
   try {
     const [expenses, settings] = await Promise.all([api("/rest/v1/gastos_boda_v55?select=*&order=fecha.desc,created_at.desc"), api("/rest/v1/configuracion_economica_v55?select=*&id=eq.1")]);
     expensesData=expenses||[];
@@ -2521,9 +2527,10 @@ async function loadEconomy() {
     weddingLoan=Number(settings?.[0]?.prestamo_total||0);
     byId("budgetTotal").value=weddingBudget||"";
     byId("loanTotal").value=weddingLoan||"";
+    accountingExpensesReady = true;
     renderEconomy();
     message.textContent=expensesData.length?`${expensesData.length} gasto${expensesData.length===1?"":"s"} registrado${expensesData.length===1?"":"s"}.`:"Todavía no hay gastos registrados.";
-  } catch(error) { message.textContent=`No se pudo cargar el control económico: ${error.message}. Ejecuta SUPABASE-V55-CONTROL-ECONOMICO.sql.`; }
+  } catch(error) { accountingExpensesReady = false; renderAccounting(); message.textContent=`No se pudo cargar el control económico: ${error.message}. Ejecuta SUPABASE-V55-CONTROL-ECONOMICO.sql.`; }
 }
 
 function resetExpenseForm(){ byId("expenseForm").reset(); byId("expenseId").value=""; byId("expenseDate").value=new Date().toISOString().slice(0,10); byId("expenseDavidShare").value=50; byId("saveExpenseButton").textContent="Guardar gasto"; byId("cancelExpenseEdit").hidden=true; byId("expenseDavidShareLabel").hidden=true; byId("expenseOtherPaymentLabel").hidden=true; }
@@ -2565,3 +2572,23 @@ function handleExpenseAction(e){const edit=e.target.closest("[data-edit-expense]
 byId("refreshExpensesButton")?.addEventListener("click",loadEconomy);
 byId("exportExpensesButton")?.addEventListener("click",()=>{const headers=["Fecha","Concepto","Categoría","Proveedor","Importe","Pagado por","% David","Forma de pago","Referencia","Estado","Vencimiento","Requiere factura","Factura recibida","Documento","Observaciones"];const rows=filteredExpenses().map(i=>[i.fecha,i.concepto,i.categoria,i.proveedor,i.importe,i.pagado_por,i.porcentaje_david,i.forma_pago_otro||i.forma_pago,i.referencia,i.estado,i.fecha_vencimiento,i.requiere_factura?"Sí":"No",i.factura_recibida?"Sí":"No",i.documento_url,i.observaciones]);downloadPlanningCsv("gastos-boda-david-raquel.csv",headers,rows);});
 window.addEventListener("load",()=>{if(byId("expenseDate"))resetExpenseForm();});
+
+var accountingGiftsReady, accountingExpensesReady;
+function renderAccounting(){
+ const ready = accountingGiftsReady && accountingExpensesReady;
+ byId('accountNumbers').hidden = !ready;
+ byId('accountStatus').textContent = ready ? 'Balance actualizado con los registros de gastos y regalos.' : 'Balance no disponible hasta cargar correctamente gastos y regalos.';
+ if(!ready)return;
+ const sum = rows => rows.reduce((a,r)=>a+Math.round(Number(r.importe||0)*100),0)/100;
+ const received = giftsData.filter(g=>g.estado!=='pendiente');
+ const income=sum(received.filter(g=>giftCategory(g)==='dinero'));
+ const separate=sum(received.filter(g=>giftCategory(g)==='separado'));
+ const active=expensesData.filter(g=>g.estado!=='cancelado');
+ const spent=sum(active), paid=sum(active.filter(g=>g.estado==='pagado'));
+ const values={Income:income,Separate:separate,All:income+separate,Spent:spent,Paid:paid,Pending:sum(active.filter(g=>g.estado==='pendiente'||g.estado==='reserva')),Net:income-spent,NetAll:income+separate-spent,Cash:income-paid};
+ for(const [key,value] of Object.entries(values)){
+ const el=byId('account'+key);el.textContent=euroV55.format(value);
+ if(['Net','NetAll','Cash'].includes(key))el.style.color=value<0?'#b42318':value>0?'#16803c':'';
+ }
+}
+byId('accountRefresh').addEventListener('click',()=>{loadEconomy();loadGifts();});

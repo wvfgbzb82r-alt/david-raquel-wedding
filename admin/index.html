@@ -54,6 +54,7 @@
           <a href="#economia">Gastos</a>
           <a href="#seating">Seating</a>
           <a href="#regalos">Regalos</a>
+          <a href="#contabilidad">Contabilidad</a>
           <a href="#musica">Música</a>
           <a href="#archivos">Archivos</a>
         </div>
@@ -360,7 +361,7 @@
 
      </div><div id="economyForecastPanel" class="economy-tab-panel" hidden><div class="economy-summary-grid"><article><span>Préstamo total</span><strong id="forecastLoanTotal">0,00 €</strong></article><article><span>Gastado del préstamo</span><strong id="forecastLoanSpent">0,00 €</strong></article><article><span>Gastos previstos</span><strong id="forecastTotal">0,00 €</strong></article><article><span>Disponible tras previsión</span><strong id="forecastLoanRemaining">0,00 €</strong></article></div><form id="forecastExpenseForm" class="expense-form"><input id="forecastExpenseId" type="hidden"><label><span>Concepto</span><input id="forecastConcept" required></label><label><span>Categoría</span><input id="forecastCategory"></label><label><span>Importe previsto (€)</span><input id="forecastAmount" type="number" min="0" step="0.01" required></label><label><span>Fecha aproximada</span><input id="forecastDate" type="date"></label><label class="expense-notes"><span>Notas</span><textarea id="forecastNotes" rows="2"></textarea></label><div class="form-actions"><button class="button" type="submit">Guardar gasto previsto</button><button id="forecastCancelEdit" class="button button--secondary" type="button" hidden>Cancelar edición</button></div></form><p id="forecastMessage" class="admin-message"></p><div id="forecastExpensesList" class="expense-list"></div></div> <section id="economia" class="planning-section economy-section dashboard-anchor" aria-labelledby="economyTitle">
         <div class="media-section__header">
-          <div><p class="kicker">Control privado</p><h2 id="economyTitle">Control económico</h2></div>
+          <div><p class="kicker">Control privado</p><h2 id="economyTitle">Control económico</h2><a href="#contabilidad">Ver contabilidad →</a></div>
           <div class="header-actions">
             <button id="refreshExpensesButton" type="button">Actualizar gastos</button>
             <button id="exportExpensesButton" type="button">Exportar CSV</button>
@@ -418,11 +419,16 @@
         <div id="expenseCards" class="guest-cards"></div>
       </section>
 
+      <section id="contabilidad" class="planning-section dashboard-anchor" aria-labelledby="accountTitle">
+<div class="media-section__header"><div><p class="kicker">Control privado</p><h2 id="accountTitle">Contabilidad de la boda</h2></div><button type="button" id="accountRefresh">Actualizar balance</button></div>
+<p id="accountStatus" role="status" aria-live="polite">Cargando datos…</p>
+<div class="economy-summary-grid" id="accountNumbers" hidden>
+<article><span>Regalos para cuentas finales</span><strong id="accountIncome">—</strong></article><article><span>Dinero separado</span><strong id="accountSeparate">—</strong></article><article><span>Total dinero recibido</span><strong id="accountAll">—</strong></article><article><span>Gastos reales y comprometidos</span><strong id="accountSpent">—</strong></article><article><span>Gastos pagados</span><strong id="accountPaid">—</strong></article><article><span>Pendientes y reservas</span><strong id="accountPending">—</strong></article><article><span>Resultado final (cuentas de la boda)</span><strong id="accountNet">—</strong></article><article><span>Resultado incluyendo dinero separado</span><strong id="accountNetAll">—</strong></article><article><span>Saldo frente a gastos pagados</span><strong id="accountCash">—</strong></article></div><p>El resultado final resta todos los gastos no cancelados al dinero recibido para cuentas finales. No incluye regalos pendientes, materiales, préstamos como ingresos ni gastos previstos. Las reservas se incluyen en el coste comprometido, no en el saldo frente a gastos pagados.</p></section>
       <section id="regalos" class="planning-section dashboard-anchor" aria-labelledby="giftsTitle">
         <div class="media-section__header">
           <div>
             <p class="kicker">Registro privado</p>
-            <h2 id="giftsTitle">Regalos</h2>
+            <h2 id="giftsTitle">Regalos</h2><a href="#contabilidad">Ver contabilidad →</a>
           </div>
           <div class="header-actions">
             <button id="refreshGiftsButton" type="button">Actualizar regalos</button>
@@ -532,7 +538,7 @@
       </section>
     </section>
   </main>
-  <script src="../js/admin-v21.js?v=55.16-regalos-invitaciones"></script>
+  <script src="../js/admin-v21.js?v=55.17-contabilidad"></script>
   <script src="../js/spotify-sync-v55-14.js?v=55.14"></script>
 </body>
 </html>

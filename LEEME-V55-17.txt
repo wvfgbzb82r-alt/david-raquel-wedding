@@ -1,0 +1,1 @@
+V55.17: Contabilidad automática. No requiere SQL adicional si V55.16 está instalada.
