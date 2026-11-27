@@ -537,11 +537,26 @@ async function signedMediaUrl(path) {
   return signed.startsWith("http") ? signed : `${CONFIG.url}/storage/v1${signed}`;
 }
 
+let mediaLoadVersion = 0;
+async function listAllMedia() {
+  const all = []; const seen = new Set(); let offset = 0;
+  while (true) {
+    const page = await api(`/rest/v1/media_uploads_v24?select=*&order=created_at.desc,id.desc&limit=200&offset=${offset}`);
+    if (!Array.isArray(page)) throw new Error("Respuesta de archivos no válida");
+    if (!page.length) return all;
+    for (const item of page) if (!seen.has(item.id)) { seen.add(item.id); all.push(item); }
+    offset += page.length;
+  }
+}
 async function loadMedia() {
   if (!mediaGrid) return;
+  const version = ++mediaLoadVersion;
+  byId("openGallery").disabled = byId("downloadAllMedia").disabled = true;
   mediaMessage.textContent = "Cargando fotos y vídeos…";
   try {
-    mediaItems = await api("/rest/v1/media_uploads_v24?select=*&order=created_at.desc&limit=200");
+    const items = await listAllMedia();
+    if (version !== mediaLoadVersion || !session) return;
+    mediaItems = items;
     byId("mediaTotal").textContent = mediaItems.length;
     byId("mediaPhotos").textContent = mediaItems.filter(item => String(item.mime_type || "").startsWith("image/")).length;
     byId("mediaVideos").textContent = mediaItems.filter(item => String(item.mime_type || "").startsWith("video/")).length;
@@ -556,21 +571,19 @@ async function loadMedia() {
     mediaMessage.textContent = "Preparando vistas privadas…";
     const cardsHtml = [];
     for (const item of mediaItems) {
-      let url = "";
-      try { url = await signedMediaUrl(item.object_path); } catch (error) { console.warn(error); }
+      const url = "";
       const isImage = String(item.mime_type || "").startsWith("image/");
       const isVideo = String(item.mime_type || "").startsWith("video/");
-      const preview = url && isImage
-        ? `<img src="${url}" alt="${escapeHtml(item.original_name)}" loading="lazy">`
-        : url && isVideo
-          ? `<video src="${url}" controls preload="metadata"></video>`
-          : `<span>Archivo privado</span>`;
-      cardsHtml.push(`<article class="media-card"><div class="media-preview">${preview}</div><div class="media-card__body"><h3 title="${escapeHtml(item.original_name)}">${escapeHtml(item.original_name)}</h3><p>${escapeHtml(item.uploader_name || "Remitente sin indicar")}</p><p>${formatDate(item.created_at)} · ${humanMediaSize(item.size_bytes)}</p><div class="media-actions">${url ? `<a href="${url}" download target="_blank" rel="noopener">Abrir / descargar</a>` : ""}<button type="button" class="danger-link" data-delete-media="${item.id}" data-object-path="${escapeHtml(item.object_path)}">Eliminar archivo</button></div></div></article>`);
+      const preview = `<button type="button" class="gallery-thumb" data-gallery-id="${escapeHtml(item.id)}" aria-label="Ver ${escapeHtml(item.original_name)}"><span>${isVideo ? "▶ Vídeo" : isImage ? "Foto" : "Archivo"}</span></button>`;
+      cardsHtml.push(`<article class="media-card"><div class="media-preview">${preview}</div><div class="media-card__body"><h3 title="${escapeHtml(item.original_name)}">${escapeHtml(item.original_name)}</h3><p>${escapeHtml(item.uploader_name || "Remitente sin indicar")}</p><p>${formatDate(item.created_at)} · ${humanMediaSize(item.size_bytes)}</p><div class="media-actions"><button type="button" data-gallery-id="${escapeHtml(item.id)}">Ver / descargar</button><button type="button" class="danger-link" data-delete-media="${escapeHtml(item.id)}" data-object-path="${escapeHtml(item.object_path)}">Eliminar archivo</button></div></div></article>`);
     }
     mediaGrid.innerHTML = cardsHtml.join("");
+    byId("openGallery").disabled = false;
+    byId("downloadAllMedia").disabled = zipBusy;
+    observeMediaThumbs();
     mediaMessage.textContent = `${mediaItems.length} archivo${mediaItems.length === 1 ? "" : "s"} recibido${mediaItems.length === 1 ? "" : "s"}.`;
   } catch (error) {
-    mediaMessage.textContent = `No se pudieron cargar los archivos: ${error.message}`;
+    if (version === mediaLoadVersion) mediaMessage.textContent = `No se pudieron cargar los archivos: ${error.message}`;
   }
 }
 
@@ -2612,3 +2625,71 @@ function renderAccounting(){
  }
 }
 byId('accountRefresh').addEventListener('click',()=>{loadEconomy();loadGifts();});
+
+// V55.19 · Galería privada y exportación completa
+let galleryIndex = 0, galleryVersion = 0, galleryItems = [], zipBusy = false, thumbObserver;
+const gallery = byId("mediaGallery"), galleryContent = byId("galleryContent");
+function observeMediaThumbs() {
+  thumbObserver?.disconnect();
+  const load = async button => {
+    const item = mediaItems.find(x => String(x.id) === button.dataset.galleryId);
+    if (!item || !String(item.mime_type).startsWith("image/")) return;
+    try {
+      const url = await signedMediaUrl(item.object_path);
+      if (!button.isConnected || !session) return;
+      const img = document.createElement("img"); img.alt = item.original_name; img.loading = "lazy"; img.src = url;
+      img.onerror = () => { img.remove(); }; button.append(img);
+    } catch (_) { /* El visor permite reintentar. */ }
+  };
+  if ("IntersectionObserver" in window) {
+    thumbObserver = new IntersectionObserver(entries => entries.forEach(e => { if(e.isIntersecting){thumbObserver.unobserve(e.target);load(e.target);} }), {rootMargin:"150px"});
+    mediaGrid.querySelectorAll(".gallery-thumb").forEach(b => thumbObserver.observe(b));
+  } else mediaGrid.querySelectorAll(".gallery-thumb").forEach(load);
+}
+async function showGalleryItem(index) {
+  if (!galleryItems.length || !session) return;
+  galleryIndex = (index + galleryItems.length) % galleryItems.length;
+  const item = galleryItems[galleryIndex], version = ++galleryVersion;
+  galleryContent.replaceChildren(); galleryContent.textContent = "Cargando…";
+  byId("galleryCounter").textContent = `${galleryIndex+1} / ${galleryItems.length}`;
+  byId("galleryCaption").textContent = `${item.original_name} · ${item.uploader_name || "Sin remitente"}`;
+  try {
+    const url = await signedMediaUrl(item.object_path);
+    if (version !== galleryVersion || !gallery.open || !session) return;
+    galleryContent.replaceChildren();
+    const mime = String(item.mime_type || "");
+    if (mime.startsWith("image/") || mime.startsWith("video/")) {
+      const el = document.createElement(mime.startsWith("image/") ? "img" : "video");
+      if(el.tagName === "IMG") el.alt = item.original_name; else {el.controls=true;el.playsInline=true;el.preload="metadata";}
+      el.onerror = () => {const msg=document.createElement("p");msg.textContent="Vista previa no compatible. Puedes descargar el original.";galleryContent.append(msg);};
+      el.src=url; galleryContent.append(el);
+    }
+    const a=document.createElement("a"); a.href=url+(url.includes("?")?"&":"?")+"download="+encodeURIComponent(item.original_name); a.download=item.original_name; a.textContent="Descargar original"; galleryContent.append(a);
+  } catch(e) {if(version===galleryVersion)galleryContent.textContent=e.message;}
+}
+function openMediaGallery(id) {
+  if (!mediaItems.length || !session) return;
+  galleryItems = mediaItems.slice();
+  if(!gallery.open) gallery.showModal();
+  showGalleryItem(Math.max(0,galleryItems.findIndex(x=>String(x.id)===String(id))));
+}
+byId("openGallery").addEventListener("click",()=>openMediaGallery());
+mediaGrid.addEventListener("click",e=>{const b=e.target.closest("[data-gallery-id]");if(b)openMediaGallery(b.dataset.galleryId);});
+byId("galleryClose").addEventListener("click",()=>gallery.close());
+byId("galleryPrev").addEventListener("click",()=>showGalleryItem(galleryIndex-1));
+byId("galleryNext").addEventListener("click",()=>showGalleryItem(galleryIndex+1));
+gallery.addEventListener("close",()=>{galleryVersion++;galleryContent.replaceChildren();galleryItems=[];});
+gallery.addEventListener("keydown",e=>{if(e.target.tagName==="VIDEO")return;if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();showGalleryItem(galleryIndex+(e.key==="ArrowLeft"?-1:1));}});
+let swipeX,swipeY;
+galleryContent.addEventListener("touchstart",e=>{swipeX=e.touches[0].clientX;swipeY=e.touches[0].clientY;},{passive:true});
+galleryContent.addEventListener("touchend",e=>{if(e.target.tagName!=="IMG")return;const dx=e.changedTouches[0].clientX-swipeX,dy=e.changedTouches[0].clientY-swipeY;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy))showGalleryItem(galleryIndex+(dx<0?1:-1));},{passive:true});
+byId("logoutButton").addEventListener("click",()=>{mediaLoadVersion++;thumbObserver?.disconnect();if(gallery.open)gallery.close();mediaItems=[];mediaGrid.replaceChildren();});
+byId("downloadAllMedia").addEventListener("click",async()=>{
+  if(zipBusy||!session)return;zipBusy=true;byId("downloadAllMedia").disabled=true;
+  const status=byId("zipMediaStatus"); const activeSession=session;
+  try {
+    await exportWeddingZip({list:listAllMedia, url:async item=>{if(!session||session!==activeSession)throw new Error("Sesión cerrada o modificada");return signedMediaUrl(item.object_path);},status:message=>status.textContent=message});
+  } catch(e){status.textContent=e.name==="AbortError"?"Descarga cancelada.":`No se completó la descarga: ${e.message}`;}
+  finally{zipBusy=false;byId("downloadAllMedia").disabled=!session||!mediaItems.length;}
+});
+if(session?.access_token)loadMedia();

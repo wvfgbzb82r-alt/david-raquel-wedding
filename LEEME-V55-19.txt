@@ -1,0 +1,1 @@
+V55.19 · Galería privada y descarga ZIP64 de originales. No requiere SQL nuevo. Para álbumes grandes usar Chrome/Edge de escritorio; otros navegadores tienen un límite de seguridad de 512 MB en memoria. No cerrar la página durante la descarga. Se incluyen los archivos registrados en media_uploads_v24.

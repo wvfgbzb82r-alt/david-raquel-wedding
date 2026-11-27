@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Allura&family=Cormorant+Garamond:wght@400;500;600&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/admin-v21.css?v=55.11-regalos">
+  <link rel="stylesheet" href="../css/admin-v21.css?v=55.19-galeria">
 </head>
 <body>
   <main>
@@ -529,7 +529,7 @@
             <p class="kicker">Álbum privado</p>
             <h2 id="mediaTitle">Fotos y vídeos</h2>
           </div>
-          <button id="refreshMediaButton" type="button">Actualizar archivos</button>
+          <div class="header-actions"><button id="refreshMediaButton" type="button">Actualizar archivos</button><button id="openGallery" type="button" disabled>Ver galería completa</button><button id="downloadAllMedia" type="button" disabled>Descargar todos (ZIP)</button></div>
         </div>
         <section class="media-stats">
           <article><span>Archivos</span><strong id="mediaTotal">0</strong></article>
@@ -538,11 +538,13 @@
           <article><span>Espacio</span><strong id="mediaSize">0 MB</strong></article>
         </section>
         <p id="mediaMessage" class="dashboard-message" role="status" aria-live="polite"></p>
-        <div class="media-grid" id="mediaGrid"></div>
+        <p id="zipMediaStatus" role="status" aria-live="polite"></p><div class="media-grid" id="mediaGrid"></div>
+        <dialog id="mediaGallery" aria-label="Galería privada"><div class="gallery-toolbar"><span id="galleryCounter" aria-live="polite"></span><button id="galleryClose" type="button" aria-label="Cerrar galería">✕ Cerrar</button></div><div class="gallery-stage"><button id="galleryPrev" type="button" aria-label="Anterior">❮</button><div id="galleryContent"></div><button id="galleryNext" type="button" aria-label="Siguiente">❯</button></div><p id="galleryCaption"></p></dialog>
       </section>
     </section>
   </main>
-  <script src="../js/admin-v21.js?v=55.18-regalos-externos"></script>
+  <script src="../js/media-zip-v55-19.js?v=55.19"></script>
+  <script src="../js/admin-v21.js?v=55.19-galeria"></script>
   <script src="../js/spotify-sync-v55-14.js?v=55.14"></script>
 </body>
 </html>
