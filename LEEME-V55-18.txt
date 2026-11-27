@@ -1,0 +1,2 @@
+V55.18 — Regalos de personas o familias no invitadas.
+Requiere V55.16 instalada en Supabase. Ejecutar SUPABASE-V55-18-REGALOS-EXTERNOS.sql antes de publicar. No borra registros. Seleccionar Persona o familia no invitada y escribir su nombre. Se excluye del control de invitaciones, no de los totales económicos según clasificación y estado. Los registros anteriores conservan su vinculación o coincidencia histórica; se pueden marcar como no invitados desde su selector. Se conserva V55.17.

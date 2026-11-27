@@ -1926,32 +1926,44 @@ function giftCategory(gift) { return gift.clasificacion || "dinero"; }
 function giftCategoryLabel(gift) { return ({dinero: "Dinero para cuentas", material: "Regalo material", separado: "Dinero separado"})[giftCategory(gift)] || giftCategory(gift); }
 
 let giftInvitations = null;
+const EXTERNAL_GIFT = '__external__';
+function syncExternalGiftField() {
+  const external = byId('giftGuest').value === EXTERNAL_GIFT;
+  const label = byId('giftExternalLabel');
+  const input = byId('giftExternalName');
+  label.hidden = !external;
+  label.style.display = external ? '' : 'none';
+  input.disabled = !external;
+  input.required = external;
+}
+byId('giftGuest').addEventListener('change', syncExternalGiftField);
 function giftInvitationId(gift) {
+  if (gift.no_invitado === true) return null;
   if (gift.invitacion_id) return String(gift.invitacion_id);
   const matches = (giftInvitations || []).filter(i => normalize(i.nombre_mostrado) === normalize(gift.invitado));
   return matches.length === 1 ? String(matches[0].id) : null;
 }
 function giftLinkSelect(gift) {
   const linked = giftInvitationId(gift);
-  return `<select aria-label="Vincular regalo a invitación" data-gift-link="${escapeHtml(gift.id)}"><option value="">Sin vincular</option>${(giftInvitations || []).map(i => `<option value="${escapeHtml(i.id)}" ${String(i.id) === linked ? 'selected' : ''}>${escapeHtml(i.nombre_mostrado)} (${escapeHtml(i.codigo)})</option>`).join('')}</select>`;
+  return `<select aria-label="Vincular regalo a invitación" data-gift-link="${escapeHtml(gift.id)}"><option value="">Sin vincular</option><option value="${EXTERNAL_GIFT}" ${gift.no_invitado === true ? 'selected' : ''}>Persona o familia no invitada</option>${(giftInvitations || []).map(i => `<option value="${escapeHtml(i.id)}" ${String(i.id) === linked ? 'selected' : ''}>${escapeHtml(i.nombre_mostrado)} (${escapeHtml(i.codigo)})</option>`).join('')}</select>`;
 }
 function renderGiftInvitations() {
   const select = byId('giftGuest');
-  if (!giftInvitations) { select.disabled = true; byId('giftInvNote').textContent = 'No se pudo cargar el control de invitaciones y regalos.'; for (const id of ['giftInvTotal','giftInvYes','giftInvNo']) byId(id).textContent = '—'; byId('giftInvList').textContent = ''; return; }
+  if (!giftInvitations) { select.disabled = true; syncExternalGiftField(); byId('giftInvNote').textContent = 'No se pudo cargar el control de invitaciones y regalos.'; for (const id of ['giftInvTotal','giftInvYes','giftInvNo']) byId(id).textContent = '—'; byId('giftInvList').textContent = ''; return; }
   const previous = select.value;
   const rows = giftInvitations.map(i => ({i, gifts:giftsData.filter(g => giftInvitationId(g) === String(i.id))}));
   const yes = rows.filter(r => r.gifts.length).length;
   byId('giftInvTotal').textContent = rows.length;
   byId('giftInvYes').textContent = yes;
   byId('giftInvNo').textContent = rows.length - yes;
-  select.innerHTML = '<option value="">Seleccionar invitado o familia</option>' + [false,true].map(done => `<optgroup label="${done ? 'Con regalo registrado (añadir otro)' : 'Sin regalo registrado'}">${rows.filter(r => Boolean(r.gifts.length) === done).map(({i}) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.nombre_mostrado)} (${escapeHtml(i.codigo)})</option>`).join('')}</optgroup>`).join('');
-  select.value = previous; select.disabled = false;
+  select.innerHTML = '<option value="">Seleccionar invitado o familia</option><option value="__external__">Persona o familia no invitada</option>' + [false,true].map(done => `<optgroup label="${done ? 'Con regalo registrado (añadir otro)' : 'Sin regalo registrado'}">${rows.filter(r => Boolean(r.gifts.length) === done).map(({i}) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.nombre_mostrado)} (${escapeHtml(i.codigo)})</option>`).join('')}</optgroup>`).join('');
+  select.value = previous; select.disabled = false; syncExternalGiftField();
   const filter = byId('giftInvFilter').value;
   byId('giftInvList').innerHTML = rows.filter(r => filter === 'all' || (filter === 'yes') === Boolean(r.gifts.length)).map(({i,gifts}) => `<div style="padding:10px;border-bottom:1px solid #ddd"><strong>${escapeHtml(i.nombre_mostrado)}</strong> · ${gifts.length ? `${gifts.length} registro(s) · ${euroFormatter.format(gifts.filter(g=>g.estado !== 'pendiente' && giftCategory(g) !== 'material').reduce((a,g)=>a+Number(g.importe||0),0))}` : 'Sin regalo registrado'} <button type="button" data-gift-pick="${escapeHtml(i.id)}">Registrar regalo</button></div>`).join('') || '<p>No hay invitaciones en este grupo.</p>';
-  byId('giftInvNote').textContent = `${giftsData.filter(g => !giftInvitationId(g)).length} registros sin vincular. Revisa los selectores de vinculación de los regalos antiguos. Se cuentan también los pendientes de comprobar como registrados.`;
+  byId('giftInvNote').textContent = `${giftsData.filter(g => g.no_invitado === true).length} regalos de personas no invitadas. ${giftsData.filter(g => !g.no_invitado && !giftInvitationId(g)).length} registros sin vincular. Revisa los selectores de vinculación de los regalos antiguos. Se cuentan también los pendientes de comprobar como registrados.`;
 }
 byId('giftInvFilter').addEventListener('change', renderGiftInvitations);
-byId('giftInvList').addEventListener('click', e => { const b=e.target.closest('[data-gift-pick]'); if(b){byId('giftGuest').value=b.dataset.giftPick; byId('giftGuest').focus();} });
+byId('giftInvList').addEventListener('click', e => { const b=e.target.closest('[data-gift-pick]'); if(b){byId('giftGuest').value=b.dataset.giftPick; syncExternalGiftField(); byId('giftGuest').focus();} });
 
 function renderGifts() {
   renderAccounting();
@@ -2026,11 +2038,17 @@ async function loadGifts() {
 
 byId("giftForm")?.addEventListener("submit", async event => {
   event.preventDefault();
+  const external = byId('giftGuest').value === EXTERNAL_GIFT;
   const selected = (giftInvitations || []).find(i => String(i.id) === byId("giftGuest").value);
-  if (!selected) return;
+  const name = external ? byId('giftExternalName').value.trim() : selected?.nombre_mostrado;
+  if (!name || (!external && !selected)) {
+    byId('giftsMessage').textContent = 'Selecciona una invitación o escribe el nombre de la persona no invitada.';
+    return;
+  }
   const payload = {
-    invitacion_id: selected.id,
-    invitado: selected.nombre_mostrado,
+    invitacion_id: external ? null : selected.id,
+    no_invitado: external,
+    invitado: name,
     tipo: byId("giftType").value,
     importe: Number(byId("giftAmount").value),
     clasificacion: byId("giftCategory").value,
@@ -2045,6 +2063,7 @@ byId("giftForm")?.addEventListener("submit", async event => {
       body: JSON.stringify(payload)
     });
     event.target.reset();
+    syncExternalGiftField();
     byId("giftDate").value = new Date().toISOString().slice(0, 10);
     await loadGifts();
     byId("giftsMessage").textContent = "Regalo guardado.";
@@ -2056,7 +2075,7 @@ byId("giftForm")?.addEventListener("submit", async event => {
 function handleGiftAction(event) {
   const link = event.target.closest('[data-gift-link]');
   if (link && event.type === 'change') {
-    api(`/rest/v1/regalos_v54?id=eq.${encodeURIComponent(link.dataset.giftLink)}`, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({invitacion_id:link.value || null})}).then(loadGifts).catch(error => {byId('giftsMessage').textContent=error.message;});
+    api(`/rest/v1/regalos_v54?id=eq.${encodeURIComponent(link.dataset.giftLink)}`, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({invitacion_id:link.value === EXTERNAL_GIFT ? null : (link.value || null), no_invitado:link.value === EXTERNAL_GIFT})}).then(loadGifts).catch(error => {byId('giftsMessage').textContent=error.message;});
     return;
   }
   const category = event.target.closest("[data-gift-category]");
@@ -2113,10 +2132,11 @@ function downloadPlanningCsv(filename, headers, rows) {
 function exportGiftsCsv() {
   downloadPlanningCsv(
     "regalos-david-raquel.csv",
-    ["Fecha", "Invitado", "Tipo", "Clasificación", "Importe EUR", "Estado", "Notas"],
+    ["Fecha", "Invitado", "Origen", "Tipo", "Clasificación", "Importe EUR", "Estado", "Notas"],
     giftsData.map(gift => [
       gift.fecha,
       gift.invitado,
+      gift.no_invitado ? "No invitado" : (giftInvitationId(gift) ? "Invitación" : "Sin vincular"),
       gift.tipo,
       giftCategoryLabel(gift),
       Number(gift.importe || 0).toFixed(2),
