@@ -439,10 +439,17 @@
           <article><span>Agradecidos</span><strong id="giftThanked">0</strong></article>
         </section>
 
+        <section aria-label="Control por invitación">
+          <h3>Control de regalos por invitación</h3>
+          <section class="planning-stats"><article><span>Invitaciones</span><strong id="giftInvTotal">—</strong></article><article><span>Con regalo registrado</span><strong id="giftInvYes">—</strong></article><article><span>Sin regalo registrado</span><strong id="giftInvNo">—</strong></article></section>
+          <label>Mostrar <select id="giftInvFilter"><option value="no">Sin regalo registrado</option><option value="yes">Con regalo registrado</option><option value="all">Todas</option></select></label>
+          <p id="giftInvNote" role="status"></p>
+          <div id="giftInvList" style="max-height:360px;overflow:auto"></div>
+        </section>
         <form id="giftForm" class="planning-form">
           <label>
             <span>Invitado o familia</span>
-            <input id="giftGuest" type="text" required>
+            <select id="giftGuest" required disabled><option value="">Cargando invitaciones…</option></select>
           </label>
           <label>
             <span>Tipo</span>
@@ -525,7 +532,7 @@
       </section>
     </section>
   </main>
-  <script src="../js/admin-v21.js?v=55.14-spotify-sync"></script>
+  <script src="../js/admin-v21.js?v=55.16-regalos-invitaciones"></script>
   <script src="../js/spotify-sync-v55-14.js?v=55.14"></script>
 </body>
 </html>

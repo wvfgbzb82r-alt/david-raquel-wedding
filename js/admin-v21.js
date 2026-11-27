@@ -1925,7 +1925,36 @@ function giftStatusLabel(status) {
 function giftCategory(gift) { return gift.clasificacion || "dinero"; }
 function giftCategoryLabel(gift) { return ({dinero: "Dinero para cuentas", material: "Regalo material", separado: "Dinero separado"})[giftCategory(gift)] || giftCategory(gift); }
 
+let giftInvitations = null;
+function giftInvitationId(gift) {
+  if (gift.invitacion_id) return String(gift.invitacion_id);
+  const matches = (giftInvitations || []).filter(i => normalize(i.nombre_mostrado) === normalize(gift.invitado));
+  return matches.length === 1 ? String(matches[0].id) : null;
+}
+function giftLinkSelect(gift) {
+  const linked = giftInvitationId(gift);
+  return `<select aria-label="Vincular regalo a invitación" data-gift-link="${escapeHtml(gift.id)}"><option value="">Sin vincular</option>${(giftInvitations || []).map(i => `<option value="${escapeHtml(i.id)}" ${String(i.id) === linked ? 'selected' : ''}>${escapeHtml(i.nombre_mostrado)} (${escapeHtml(i.codigo)})</option>`).join('')}</select>`;
+}
+function renderGiftInvitations() {
+  const select = byId('giftGuest');
+  if (!giftInvitations) { select.disabled = true; byId('giftInvNote').textContent = 'No se pudo cargar el control de invitaciones y regalos.'; for (const id of ['giftInvTotal','giftInvYes','giftInvNo']) byId(id).textContent = '—'; byId('giftInvList').textContent = ''; return; }
+  const previous = select.value;
+  const rows = giftInvitations.map(i => ({i, gifts:giftsData.filter(g => giftInvitationId(g) === String(i.id))}));
+  const yes = rows.filter(r => r.gifts.length).length;
+  byId('giftInvTotal').textContent = rows.length;
+  byId('giftInvYes').textContent = yes;
+  byId('giftInvNo').textContent = rows.length - yes;
+  select.innerHTML = '<option value="">Seleccionar invitado o familia</option>' + [false,true].map(done => `<optgroup label="${done ? 'Con regalo registrado (añadir otro)' : 'Sin regalo registrado'}">${rows.filter(r => Boolean(r.gifts.length) === done).map(({i}) => `<option value="${escapeHtml(i.id)}">${escapeHtml(i.nombre_mostrado)} (${escapeHtml(i.codigo)})</option>`).join('')}</optgroup>`).join('');
+  select.value = previous; select.disabled = false;
+  const filter = byId('giftInvFilter').value;
+  byId('giftInvList').innerHTML = rows.filter(r => filter === 'all' || (filter === 'yes') === Boolean(r.gifts.length)).map(({i,gifts}) => `<div style="padding:10px;border-bottom:1px solid #ddd"><strong>${escapeHtml(i.nombre_mostrado)}</strong> · ${gifts.length ? `${gifts.length} registro(s) · ${euroFormatter.format(gifts.filter(g=>g.estado !== 'pendiente' && giftCategory(g) !== 'material').reduce((a,g)=>a+Number(g.importe||0),0))}` : 'Sin regalo registrado'} <button type="button" data-gift-pick="${escapeHtml(i.id)}">Registrar regalo</button></div>`).join('') || '<p>No hay invitaciones en este grupo.</p>';
+  byId('giftInvNote').textContent = `${giftsData.filter(g => !giftInvitationId(g)).length} registros sin vincular. Revisa los selectores de vinculación de los regalos antiguos. Se cuentan también los pendientes de comprobar como registrados.`;
+}
+byId('giftInvFilter').addEventListener('change', renderGiftInvitations);
+byId('giftInvList').addEventListener('click', e => { const b=e.target.closest('[data-gift-pick]'); if(b){byId('giftGuest').value=b.dataset.giftPick; byId('giftGuest').focus();} });
+
 function renderGifts() {
+  renderGiftInvitations();
   const total = giftsData
     .filter(gift => gift.estado !== "pendiente" && giftCategory(gift) === "dinero")
     .reduce((sum, gift) => sum + Number(gift.importe || 0), 0);
@@ -1941,7 +1970,7 @@ function renderGifts() {
 
   byId("giftsTableBody").innerHTML = giftsData.map(gift => `<tr>
     <td>${escapeHtml(gift.fecha || "—")}</td>
-    <td>${escapeHtml(gift.invitado)}</td>
+    <td>${escapeHtml(gift.invitado)} ${giftLinkSelect(gift)}</td>
     <td>${escapeHtml(gift.tipo)}</td>
     <td>${escapeHtml(giftCategoryLabel(gift))}</td>
     <td>${euroFormatter.format(Number(gift.importe || 0))}</td>
@@ -1957,7 +1986,7 @@ function renderGifts() {
   </tr>`).join("");
 
   byId("giftCards").innerHTML = giftsData.map(gift => `<article class="guest-card">
-    <h2>${escapeHtml(gift.invitado)}</h2>
+    <h2>${escapeHtml(gift.invitado)}</h2>${giftLinkSelect(gift)}
     <dl>
       <dt>Fecha</dt><dd>${escapeHtml(gift.fecha || "—")}</dd>
       <dt>Tipo</dt><dd>${escapeHtml(gift.tipo)}</dd>
@@ -1980,20 +2009,24 @@ async function loadGifts() {
   const message = byId("giftsMessage");
   message.textContent = "Cargando regalos…";
   try {
-    giftsData = await api("/rest/v1/regalos_v54?select=*&order=fecha.desc,created_at.desc");
+    [giftsData, giftInvitations] = await Promise.all([api("/rest/v1/regalos_v54?select=*&order=fecha.desc,created_at.desc"), api("/rest/v1/invitaciones_personalizadas?select=id,nombre_mostrado,codigo&order=nombre_mostrado.asc")]);
     renderGifts();
     message.textContent = giftsData.length
       ? `${giftsData.length} regalo${giftsData.length === 1 ? "" : "s"} registrado${giftsData.length === 1 ? "" : "s"}.`
       : "Todavía no hay regalos registrados.";
   } catch (error) {
+    giftInvitations = null; renderGiftInvitations();
     message.textContent = `No se pudieron cargar los regalos: ${error.message}`;
   }
 }
 
 byId("giftForm")?.addEventListener("submit", async event => {
   event.preventDefault();
+  const selected = (giftInvitations || []).find(i => String(i.id) === byId("giftGuest").value);
+  if (!selected) return;
   const payload = {
-    invitado: byId("giftGuest").value.trim(),
+    invitacion_id: selected.id,
+    invitado: selected.nombre_mostrado,
     tipo: byId("giftType").value,
     importe: Number(byId("giftAmount").value),
     clasificacion: byId("giftCategory").value,
@@ -2017,8 +2050,13 @@ byId("giftForm")?.addEventListener("submit", async event => {
 });
 
 function handleGiftAction(event) {
+  const link = event.target.closest('[data-gift-link]');
+  if (link && event.type === 'change') {
+    api(`/rest/v1/regalos_v54?id=eq.${encodeURIComponent(link.dataset.giftLink)}`, {method:'PATCH', headers:{Prefer:'return=minimal'}, body:JSON.stringify({invitacion_id:link.value || null})}).then(loadGifts).catch(error => {byId('giftsMessage').textContent=error.message;});
+    return;
+  }
   const category = event.target.closest("[data-gift-category]");
-  if (category) {
+  if (category && event.type === "change") {
     api(`/rest/v1/regalos_v54?id=eq.${category.dataset.giftCategory}`, {
       method: "PATCH", headers: { Prefer: "return=minimal" },
       body: JSON.stringify({ clasificacion: category.value })
